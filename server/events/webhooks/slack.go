@@ -18,9 +18,12 @@ type SlackWebhook struct {
 	WorkspaceRegex *regexp.Regexp
 	BranchRegex    *regexp.Regexp
 	Channel        string
+	// IncludeBody controls whether the PR body is sent as the "Description"
+	// field. nil means true.
+	IncludeBody *bool
 }
 
-func NewSlack(wr *regexp.Regexp, br *regexp.Regexp, channel string, client SlackClient) (*SlackWebhook, error) {
+func NewSlack(wr *regexp.Regexp, br *regexp.Regexp, channel string, client SlackClient, includeBody *bool) (*SlackWebhook, error) {
 	if err := client.AuthTest(); err != nil {
 		return nil, fmt.Errorf("testing slack authentication: %s. Verify your slack-token is valid", err)
 	}
@@ -30,6 +33,7 @@ func NewSlack(wr *regexp.Regexp, br *regexp.Regexp, channel string, client Slack
 		WorkspaceRegex: wr,
 		BranchRegex:    br,
 		Channel:        channel,
+		IncludeBody:    includeBody,
 	}, nil
 }
 
@@ -37,6 +41,10 @@ func NewSlack(wr *regexp.Regexp, br *regexp.Regexp, channel string, client Slack
 func (s *SlackWebhook) Send(_ logging.SimpleLogging, applyResult ApplyResult) error {
 	if !s.WorkspaceRegex.MatchString(applyResult.Workspace) || !s.BranchRegex.MatchString(applyResult.Pull.BaseBranch) {
 		return nil
+	}
+	if s.IncludeBody != nil && !*s.IncludeBody {
+		// applyResult is passed by value, so this doesn't affect other webhooks.
+		applyResult.Pull.Body = ""
 	}
 	return s.Client.PostMessage(s.Channel, applyResult)
 }

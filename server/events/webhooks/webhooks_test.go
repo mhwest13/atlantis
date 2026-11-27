@@ -176,6 +176,39 @@ func TestNewWebhooksManager_SingleConfigSuccess(t *testing.T) {
 	Equals(t, 1, len(m.Webhooks)) // nolint: staticcheck
 }
 
+func TestNewWebhooksManager_SlackIncludeBodyUnset(t *testing.T) {
+	t.Log("When include-body is not set in a slack config, the slack webhook leaves it unset")
+	RegisterMockTestingT(t)
+	clients := validClients()
+	When(clients.Slack.TokenIsSet()).ThenReturn(true)
+
+	configs := validConfigs()
+	m, err := webhooks.NewMultiWebhookSender(configs, clients)
+	Ok(t, err)
+	Equals(t, 1, len(m.Webhooks))                           // nolint: staticcheck
+	slackHook, ok := m.Webhooks[0].(*webhooks.SlackWebhook) // nolint: staticcheck
+	Assert(t, ok, "expected a slack webhook")
+	Assert(t, slackHook.IncludeBody == nil, "expected include body to be unset")
+}
+
+func TestNewWebhooksManager_SlackIncludeBodyFalse(t *testing.T) {
+	t.Log("When include-body is false in a slack config, it is passed to the slack webhook")
+	RegisterMockTestingT(t)
+	clients := validClients()
+	When(clients.Slack.TokenIsSet()).ThenReturn(true)
+
+	includeBody := false
+	configs := validConfigs()
+	configs[0].IncludeBody = &includeBody
+	m, err := webhooks.NewMultiWebhookSender(configs, clients)
+	Ok(t, err)
+	Equals(t, 1, len(m.Webhooks))                           // nolint: staticcheck
+	slackHook, ok := m.Webhooks[0].(*webhooks.SlackWebhook) // nolint: staticcheck
+	Assert(t, ok, "expected a slack webhook")
+	Assert(t, slackHook.IncludeBody != nil, "expected include body to be set")
+	Equals(t, false, *slackHook.IncludeBody)
+}
+
 func TestNewWebhooksManager_MultipleConfigSuccess(t *testing.T) {
 	t.Log("When there are multiple valid configs, function should succeed")
 	RegisterMockTestingT(t)
